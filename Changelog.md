@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade nodejs version to 24.24.0 and bun.js version to 1.4.5. Both download assets verified reachable before pinning. Completed on 2026-12-11
 - New `.env` variables `ARG3` (helper binary version), `HELPER_BASE_URL`, `GITEA_USER` and `GITEA_PASS`. `build.sh` validates all four, derives `GITEA_CRED`, and passes the credential to Docker as the `gitea_cred` build secret. Completed on 2026-12-11
 - New `.dockerignore` keeps `.env`, `.git`, the docs and the host-only scripts out of the build context, so the registry credential is never handed to the builder. The context dropped to a few hundred bytes. Completed on 2026-12-11
+- `pnpm` installed globally next to `npm` and `bun`, pinned at v12.29.0 through the `PNPM_VERSION` build arg and verified with `pnpm --version` at build time. Corepack ships with Node 24 but is deprecated and fetches on first use, so the global install keeps the image self-contained. Completed on 2026-12-11
 
 ### Changed
 
@@ -40,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `uv` and `uvx` were installed to `/root/.local/bin`, which is not on `PATH` for the entrypoint or for non-login shells, so `PYVENV=YES` could not run `uv venv` / `uv pip install`. Binaries are now moved to `/usr/local/bin` and verified with `uv --version` / `uvx --version` at build time. Completed on 2026-12-11
+- The `uv` installer also appends `. "$HOME/.local/bin/env"` to `/root/.profile` and `/root/.bashrc`, and the same layer then deletes that directory, so every login shell reported `/root/.local/bin/env: No such file or directory`. Both lines are now stripped. Completed on 2026-12-11
 - `docker-entrypoint.sh` declared `#!/bin/sh` but uses bash-only syntax (`source`, `[[ ... ]]`), which fails under dash on Ubuntu. Shebang changed to `#!/bin/bash`. Completed on 2026-12-11
 - Default `/scripts/app.js` used `Bun.serve()`, so it died with `Bun is not defined` whenever `INTERPRETER=node` — which is the `docker-compose.yml` default. Rewritten on `node:http`, which both `node` and `bun` run; the port now honours `PORT` and still defaults to 3001. Completed on 2026-12-11
 - `docker-entrypoint.sh` passed the bare `${script}` name to the runtime, but `working_dir` is `/app`, so the documented `/scripts` fallback could never run: a container with no project mounted died with `Cannot find module '/app/app.js'` and crash-looped. The resolved `${PRJDIR}/${script}` path is now passed. Completed on 2026-12-11

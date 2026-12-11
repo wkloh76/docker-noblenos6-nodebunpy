@@ -255,6 +255,9 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | sh && \
     mv /root/.local/bin/uvx /usr/local/bin/uvx && \
     chmod +x /usr/local/bin/uv /usr/local/bin/uvx && \
     rm -rf /root/.local && \
+    for f in /root/.profile /root/.bashrc; do \
+      [ -f "$f" ] && sed -i -e '\|\.local/bin/env|d' "$f"; \
+    done && \
     uv --version && \
     uvx --version
 
@@ -263,6 +266,12 @@ WORKDIR /app
 # COPY app/ /app
 
 RUN npm install -g node-gyp prebuild-install electron-builder @electron/rebuild @electron/packager
+
+# pnpm alongside npm and bun. Pinned through the ARG default so a rebuild is
+# reproducible; override with --build-arg PNPM_VERSION=<version>.
+ARG PNPM_VERSION="12.29.0"
+RUN npm install -g "pnpm@${PNPM_VERSION}" \
+  && pnpm --version
 
 # Helper binary from Gitea package registry (URL via build arg, credentials via build secret)
 ARG HELPER_BASE_URL

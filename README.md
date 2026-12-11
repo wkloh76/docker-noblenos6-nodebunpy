@@ -20,6 +20,7 @@ The primary framework supported is **OricommJS** / **OricommJS_v2**, which rende
 - **No s6-overlay**: Uses a pure `docker-entrypoint.sh` approach for service management
 - **Electron support**: Ubuntu base enables `electron-builder` deb package creation
 - **uv**: Fast Python package manager installed to `/usr/local/bin`, used for virtualenv and dependency installs
+- **pnpm**: Installed globally next to `npm` and `bun`, pinned by the `PNPM_VERSION` build arg (default `12.29.0`)
 - **Prebuilt helper**: The `helper` binary is downloaded from the Gitea package registry instead of being compiled from source at build time
 - **Combined build & deploy**: `docker-compose.yml` handles both image building and container deployment. The build service is behind the `build` profile, so `docker compose up -d` starts only the deploy container
 
@@ -32,6 +33,7 @@ The primary framework supported is **OricommJS** / **OricommJS_v2**, which rende
 | Electron       | v42.4.1      |
 | Python 3       | Latest       |
 | uv             | Latest       |
+| pnpm           | v12.29.0     |
 | Base OS        | Ubuntu 24.04 |
 
 ## Quick Start
@@ -157,6 +159,7 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 - **`.dockerignore`** — Keeps `.env`, `.git`, the docs and the host-only scripts out of the build context, so the registry credential is never handed to the builder. A side effect is that editing `README.md` or `Changelog.md` no longer invalidates the build cache.
 - **helper binary** — Downloaded from the Gitea package registry at build time (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`). The helper source is maintained separately and published to Gitea as a pre-built binary, so it is not part of this repository.
 - **uv** — Installed to `/usr/local/bin/uv` and `/usr/local/bin/uvx`, so `PYVENV=YES` can run `uv venv` / `uv pip install` from the entrypoint.
+- **pnpm is on `PATH`, but the entrypoint does not install with it** — `docker-entrypoint.sh` only runs an installer when `/app/node_modules` is missing and `/app/package.json` exists, and that installer is always `bun install --linker hoisted`. There is no pnpm branch. For a pnpm project, install the dependencies yourself — on the host or in a build step — and mount the resulting `node_modules`; the entrypoint then skips installation and just starts the app. Note that pnpm's default layout is symlinked rather than hoisted, so the two are not interchangeable.
 - **Default scripts** — If no project code is mounted to `/app`, the container runs the default `app.js` or `app.py` from `/scripts/` based on `INTERPRETER`. Both listen on `PORT`, defaulting to 3001.
 - **`python` is on `PATH`** — The image installs `python-is-python3`, so `INTERPRETER=python` resolves. Ubuntu 24.04 ships only `python3` otherwise, and the entrypoint would die with `python: command not found` (exit 127).
 - **`RUN_ENGINE` must be a name the app knows** — The entrypoint passes it through as `--engine=<value>`. OricommJS_v2 only matches it against the keys of its `[general] engine` table (`webnodehonojs`, `webbunjs`, `deskelectronjs`, `appservicejs`); an unmatched value such as the compose default `webnodejs` loads no engine and serves nothing.
