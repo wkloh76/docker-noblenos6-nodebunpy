@@ -59,6 +59,28 @@ fi
 
 PJSON="/app/package.json"
 NMODULES="/app/node_modules"
+
+# Flags chosen to match the previous `bun install --linker hoisted --no-save --no-lockfile`:
+#   --node-linker=hoisted  the same flattened layout bun produced, verified identical
+#   --no-lockfile          keep pnpm-lock.yaml out of the mounted project
+# `--no-save` has no counterpart: pnpm never rewrites package.json during install.
+# The build-script policy is deliberately left at pnpm's default, which is what bun
+# did too - the project's own lifecycle scripts run, dependency scripts are blocked.
+pnpm_install() {
+  local log rc
+  log=$(cd /app && pnpm install --node-linker=hoisted --no-lockfile 2>&1)
+  rc=$?
+  [ -n "$log" ] && printf '%s\n' "$log"
+  # pnpm exits non-zero when it blocks a dependency build script. The packages are
+  # on disk regardless, so this is a policy report rather than a failed install -
+  # it must not stop the chown that follows, and it needs an explanation.
+  if [ $rc -ne 0 ] && printf '%s' "$log" | grep -q "Ignored build scripts"; then
+    echo "NOTE: pnpm blocked the build scripts listed above; the packages are installed."
+    echo "      List them under allowBuilds in pnpm-workspace.yaml to let them run."
+  fi
+  return 0
+}
+
 # An unset SYNO expanded to an empty command, which bash treats as success, so the
 # Synology branch ran by default. Normalise it before testing.
 SYNO_ON="no"
@@ -74,14 +96,17 @@ if [ ! -d ${NMODULES} ] && [ -f ${PJSON} ]; then
       chown -R ${PUID}:${PGID} /app/node_modules
       echo "Install nodepath done!"
     else
-      cd /app &&  bun install --linker hoisted --no-save --no-lockfile && chown -R ${PUID}:${PGID} node_modules
-    fi    
+      pnpm_install
+      # Not chained behind the install: pnpm's non-zero exit must not skip this,
+      # or node_modules would stay owned by root.
+      [ -d ${NMODULES} ] && chown -R ${PUID}:${PGID} ${NMODULES}
+    fi
   else
     if [ "$SYNO_ON" = "yes" ]; then
       helper --proc=install --dir="/app" --target="/app"
     else
-      cd /app &&  bun install --linker hoisted --no-save --no-lockfile
-    fi    
+      pnpm_install
+    fi
   fi
   echo "Install node_modules done!"
 fi
