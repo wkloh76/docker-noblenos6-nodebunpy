@@ -275,12 +275,7 @@ RUN --mount=type=secret,id=gitea_cred \
   && chmod +x /usr/local/bin/helper \
   && which helper
 
-RUN \
-  mkdir -p /build \
-    /deployment \
-    /nodepath && \
-  rm -rf \
-    /scripts/install_module.js
+RUN mkdir -p /build /deployment /nodepath
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

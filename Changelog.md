@@ -24,11 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `helper` is now downloaded from the Gitea package registry (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`) instead of being compiled from `scripts/install_module.js` with `bun build` at image build time. Completed on 2026-12-11
 - `docker-compose.yml` passes `HELPER_BASE_URL` / `HELPER_VERSION` build args and declares the `gitea_cred` build secret, so `docker compose build` keeps working. Completed on 2026-12-11
-- `scripts/install_module.js` is no longer compiled into the image; it stays in the repo as a source reference and is removed from `/scripts` during the build. Completed on 2026-12-11
 
 ### Deprecated
 
 ### Removed
+
+- `scripts/install_module.js` removed from the repository — the helper source is maintained separately and published to Gitea as a pre-built binary. Completed on 2026-12-11
 
 ### Fixed
 

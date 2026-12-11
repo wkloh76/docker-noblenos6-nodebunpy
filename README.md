@@ -151,7 +151,7 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 
 - **Build depends on `.env`** — Copy `.env.example` to `.env` before building. Adjust the values as needed, and fill in `HELPER_BASE_URL`, `GITEA_USER` and `GITEA_PASS`.
 - **Build via `./build.sh`** — It reads the versions and credentials from `.env`, passes them as build args, and supplies the registry credential as a build secret. `docker compose build` also works if `GITEA_CRED` is exported first.
-- **helper binary** — Downloaded from the Gitea package registry at build time (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`). `scripts/install_module.js` is no longer compiled into the image; it is only kept in the repo as a source reference and is deleted from `/scripts` during the build.
+- **helper binary** — Downloaded from the Gitea package registry at build time (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`). The helper source is maintained separately and published to Gitea as a pre-built binary, so it is not part of this repository.
 - **uv** — Installed to `/usr/local/bin/uv` and `/usr/local/bin/uvx`, so `PYVENV=YES` can run `uv venv` / `uv pip install` from the entrypoint.
 - **Default scripts** — If no project code is mounted to `/app`, the container runs the default `app.js` or `app.py` from `/scripts/` based on `INTERPRETER`.
 - **Ubuntu base** — Required for `electron-builder` to produce `.deb` packages.
