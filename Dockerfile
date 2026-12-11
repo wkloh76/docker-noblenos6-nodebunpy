@@ -246,8 +246,16 @@ RUN apt-get update -qq \
     && which bun \
     && bun --version
 
-# Install uv for python instead pip3 and pip
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+# Install uv for python instead pip3 and pip. Binaries are moved to /usr/local/bin
+# because the installer puts them in $HOME/.local/bin, which is not on PATH for the
+# entrypoint or for non-login shells.
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh && \
+    mv /root/.local/bin/uv /usr/local/bin/uv && \
+    mv /root/.local/bin/uvx /usr/local/bin/uvx && \
+    chmod +x /usr/local/bin/uv /usr/local/bin/uvx && \
+    rm -rf /root/.local && \
+    uv --version && \
+    uvx --version
 
 WORKDIR /app
 
@@ -257,12 +265,20 @@ COPY scripts/ /scripts
 
 RUN npm install -g node-gyp prebuild-install electron-builder @electron/rebuild @electron/packager
 
+# Helper binary from Gitea package registry (URL via build arg, credentials via build secret)
+ARG HELPER_BASE_URL
+ARG HELPER_VERSION
+RUN --mount=type=secret,id=gitea_cred \
+  curl -fsSL -u "$(cat /run/secrets/gitea_cred)" \
+    "${HELPER_BASE_URL}/${HELPER_VERSION}/helper_oricommjs-linux-x64" \
+    -o /usr/local/bin/helper \
+  && chmod +x /usr/local/bin/helper \
+  && which helper
+
 RUN \
   mkdir -p /build \
     /deployment \
     /nodepath && \
-  bun build /scripts/install_module.js --compile --outfile /usr/local/bin/helper && \
-  chmod +x /usr/local/bin/helper && \
   rm -rf \
     /scripts/install_module.js
 

@@ -7,6 +7,10 @@ services:
       args:
         NODE_VERSION: "${TAG}"
         BUN_VERSION: "${ARG1}"
+        HELPER_BASE_URL: "${HELPER_BASE_URL}"
+        HELPER_VERSION: "${ARG3}"
+      secrets:
+        - gitea_cred
   nodebun_deploy:
     image: "${IMG}:${TAG}-${ARG1}"
     container_name: nodebun_deploy
@@ -30,3 +34,9 @@ services:
       - 9820-9821:3000-3001
     shm_size: "2gb"
     restart: unless-stopped
+
+# Build-time credential for the Gitea package registry that serves the helper binary.
+# Export GITEA_CRED="<user>:<pass>" before `docker compose build`, or use ./build.sh.
+secrets:
+  gitea_cred:
+    environment: GITEA_CRED

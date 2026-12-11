@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 PUID=${PUID:-911}
 PGID=${PGID:-911}
 BUNUSER=${USER_NAME:-bunadmin};

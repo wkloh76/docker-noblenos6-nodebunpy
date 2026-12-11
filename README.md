@@ -1,9 +1,9 @@
 # Docker Deploy Noble NodeBunPy
 
 ![Static Badge](https://img.shields.io/badge/License-Mulan_PSL_v2-_)
-![Static Badge](https://img.shields.io/badge/NodeJS-V24_.22_.1-_)
-![Static Badge](https://img.shields.io/badge/BunJS-V1_.4_.3-_)
-![Static Badge](https://img.shields.io/badge/ElectronJS-V42_.4_.1-_)
+![Static Badge](https://img.shields.io/badge/NodeJS-V24.24.0-_)
+![Static Badge](https://img.shields.io/badge/BunJS-V1.4.5-_)
+![Static Badge](https://img.shields.io/badge/ElectronJS-V42.4.1-_)
 ![Static Badge](https://img.shields.io/badge/Python3-Latest-__?style=flat)
 ![Static Badge](https://img.shields.io/badge/OS-Ubunut_24.04-_?style=flat)
 
@@ -19,29 +19,40 @@ The primary framework supported is **OricommJS** / **OricommJS_v2**, which rende
 - **Root access**: Designed for deployments requiring root privileges
 - **No s6-overlay**: Uses a pure `docker-entrypoint.sh` approach for service management
 - **Electron support**: Ubuntu base enables `electron-builder` deb package creation
+- **uv**: Fast Python package manager installed to `/usr/local/bin`, used for virtualenv and dependency installs
+- **Prebuilt helper**: The `helper` binary is downloaded from the Gitea package registry instead of being compiled from source at build time
 - **Combined build & deploy**: `docker-compose.yml` handles both image building and container deployment
 
 ## Stack
 
-| Component  | Version        |
-|------------|----------------|
-| Node.js    | v24.22.1       |
-| Bun        | v1.4.3         |
-| Electron   | v42.4.1        |
-| Python 3   | Latest         |
-| Base OS    | Ubuntu 24.04   |
+| Component      | Version      |
+|----------------|--------------|
+| Node.js        | v24.24.0     |
+| Bun            | v1.4.5       |
+| Electron       | v42.4.1      |
+| Python 3       | Latest       |
+| uv             | Latest       |
+| Base OS        | Ubuntu 24.04 |
 
 ## Quick Start
 
 ```bash
-# 1. Copy environment file
+# 1. Copy environment file, then set ARG3, HELPER_BASE_URL, GITEA_USER and GITEA_PASS
 cp .env.example .env
 
-# 2. Build the image
-docker compose build
+# 2. Build the image — versions and registry credentials are read from .env
+./build.sh
 
 # 3. Deploy the container
 docker compose up -d
+```
+
+`docker compose build` works too, but the helper download needs the registry credential as a
+build secret, so export it first:
+
+```bash
+export GITEA_CRED="${GITEA_USER}:${GITEA_PASS}"   # from .env
+docker compose build
 ```
 
 ## Environment Variables
@@ -51,8 +62,16 @@ docker compose up -d
 | Variable | Description                          | Example         |
 |----------|--------------------------------------|-----------------|
 | `IMG`    | Image name                           | `noblenos6-nodebunpy-deploy` |
-| `TAG`    | Node.js version                      | `24.22.1`       |
-| `ARG1`   | Bun version                          | `1.4.3`         |
+| `TAG`    | Node.js version                      | `24.24.0`       |
+| `ARG1`   | Bun version                          | `1.4.5`         |
+| `ARG3`   | Helper binary version (Gitea package registry) | `1.0.0` |
+| `HELPER_BASE_URL` | Gitea package registry URL serving the helper binary | `http://vsrnd.synology.me:3000/api/packages/2rd_system_agent/generic/helper_oricommjs` |
+| `GITEA_USER` | Gitea account for that registry    | —               |
+| `GITEA_PASS` | Gitea password or token            | —               |
+
+`build.sh` fails fast when `ARG3`, `HELPER_BASE_URL`, `GITEA_USER` or `GITEA_PASS` is missing, then
+derives `GITEA_CRED="${GITEA_USER}:${GITEA_PASS}"` and hands it to Docker as the `gitea_cred` build
+secret. The credential is mounted only for the download step, so it never ends up in an image layer.
 
 ### Runtime Environment Variables
 
@@ -130,7 +149,10 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 
 ## Notes
 
-- **Build depends on `.env`** — Copy `.env.example` to `.env` before running `docker compose build`. Adjust the values as needed.
+- **Build depends on `.env`** — Copy `.env.example` to `.env` before building. Adjust the values as needed, and fill in `HELPER_BASE_URL`, `GITEA_USER` and `GITEA_PASS`.
+- **Build via `./build.sh`** — It reads the versions and credentials from `.env`, passes them as build args, and supplies the registry credential as a build secret. `docker compose build` also works if `GITEA_CRED` is exported first.
+- **helper binary** — Downloaded from the Gitea package registry at build time (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`). `scripts/install_module.js` is no longer compiled into the image; it is only kept in the repo as a source reference and is deleted from `/scripts` during the build.
+- **uv** — Installed to `/usr/local/bin/uv` and `/usr/local/bin/uvx`, so `PYVENV=YES` can run `uv venv` / `uv pip install` from the entrypoint.
 - **Default scripts** — If no project code is mounted to `/app`, the container runs the default `app.js` or `app.py` from `/scripts/` based on `INTERPRETER`.
 - **Ubuntu base** — Required for `electron-builder` to produce `.deb` packages.
 
@@ -141,7 +163,8 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 Node.js **v24.22.1** (2026-10-21) is the security release that fixes CVE-2026-111497, an
 out-of-bounds write in Node.js core's Brotli decoder that permits remote code execution.
 The flaw affects the 26.x, 24.x and 22.x release lines; the fix for the 24.x line is
-v24.22.1, which is the version pinned in `.env.example` as `TAG`.
+v24.22.1. This image now pins **v24.24.0** (`TAG` in `.env.example`), the current 24.x
+release, which carries that fix.
 
 The exposure is runtime-level rather than in this repo's own code — nothing here calls
 Brotli directly. The risk comes from the application mounted at `/app` and its
@@ -150,18 +173,18 @@ dependencies: any path that feeds untrusted data to the decoder is a target, suc
 `accept-encoding: br` and decompresses the response. A malicious or compromised upstream
 response can trigger the decoder and execute code inside the container, which runs as root.
 
-The patch lives in the Node.js binary, so an existing container built from the older
-`24.18.0` tag must be **rebuilt** — restarting it is not enough:
+The patch lives in the Node.js binary, so a container built from an older tag (for example
+`24.18.0`) must be **rebuilt** — restarting it is not enough:
 
 ```bash
-cp .env.example .env   # TAG=24.22.1, ARG1=1.4.3
-docker compose build
+cp .env.example .env   # then set ARG3, HELPER_BASE_URL, GITEA_USER, GITEA_PASS
+./build.sh
 docker compose up -d
 ```
 
-Bun is not covered by this advisory (the advisory covers Node.js core), but Bun was
-bumped to v1.4.3 in the same change. Node v24.22.1 also carries the other October 2026
-security fixes and dependency updates (c-ares, ca-cert, OpenSSL, Undici).
+Bun is not covered by this advisory (the advisory covers Node.js core); it was bumped to
+v1.4.5 alongside the Node.js upgrade. Node v24.22.1 and later also carry the other October
+2026 security fixes and dependency updates (c-ares, ca-cert, OpenSSL, Undici).
 
 ## References
 
@@ -170,3 +193,5 @@ security fixes and dependency updates (c-ares, ca-cert, OpenSSL, Undici).
 - [SSH Warning Banner](https://www.tecmint.com/ssh-warning-banner-linux/) — Custom MOTD configuration
 - [Bash variable check](https://stackoverflow.com/questions/3601515/how-to-check-if-a-variable-is-set-in-bash)
 - [Node.js October 2026 Security Releases](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases) — CVE-2026-111497 advisory and fixed release lines
+- [uv documentation](https://docs.astral.sh/uv/) — Python package manager used for the virtualenv and dependency installs
+- [Docker build secrets](https://docs.docker.com/build/building/secrets/) — how the Gitea credential is passed to the helper download without landing in a layer

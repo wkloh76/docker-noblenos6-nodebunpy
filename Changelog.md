@@ -9,15 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Summary
 
-- Security release for CVE-2026-111497 (Node.js Brotli decoder out-of-bounds write, HIGH). Node.js is pinned to the patched v24.22.1.
+- Security release for CVE-2026-111497 (Node.js Brotli decoder out-of-bounds write, HIGH). Node.js is pinned to v24.24.0, which carries that patch.
+- Runtime versions aligned to the current releases (Node.js 24.24.0, Bun 1.4.5), the `helper` binary switched from a build-time compile to a Gitea package registry download, and `uv` made reachable on `PATH`. Completed on 2026-12-11
 
 ### Added
 
 - Upgrade bun.js version to 1.3.14 and nodejs version 24.18.0. Completed on 2026-07-03
 - Add `lsiown` script instead downloand from linuxserver.io due to github not found issue. Completed on 2026-07-09
 - Upgrade nodejs version to 24.22.1 and bun.js version to 1.4.3. Completed on 2026-10-22
+- Upgrade nodejs version to 24.24.0 and bun.js version to 1.4.5. Both download assets verified reachable before pinning. Completed on 2026-12-11
+- New `.env` variables `ARG3` (helper binary version), `HELPER_BASE_URL`, `GITEA_USER` and `GITEA_PASS`. `build.sh` validates all four, derives `GITEA_CRED`, and passes the credential to Docker as the `gitea_cred` build secret. Completed on 2026-12-11
 
 ### Changed
+
+- `helper` is now downloaded from the Gitea package registry (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`) instead of being compiled from `scripts/install_module.js` with `bun build` at image build time. Completed on 2026-12-11
+- `docker-compose.yml` passes `HELPER_BASE_URL` / `HELPER_VERSION` build args and declares the `gitea_cred` build secret, so `docker compose build` keeps working. Completed on 2026-12-11
+- `scripts/install_module.js` is no longer compiled into the image; it stays in the repo as a source reference and is removed from `/scripts` during the build. Completed on 2026-12-11
 
 ### Deprecated
 
@@ -25,9 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `uv` and `uvx` were installed to `/root/.local/bin`, which is not on `PATH` for the entrypoint or for non-login shells, so `PYVENV=YES` could not run `uv venv` / `uv pip install`. Binaries are now moved to `/usr/local/bin` and verified with `uv --version` / `uvx --version` at build time. Completed on 2026-12-11
+- `docker-entrypoint.sh` declared `#!/bin/sh` but uses bash-only syntax (`source`, `[[ ... ]]`), which fails under dash on Ubuntu. Shebang changed to `#!/bin/bash`. Completed on 2026-12-11
+
 ### Security
 
-- CVE-2026-111497 - Node.js Brotli decoder out-of-bounds write permits remote code execution (HIGH). Affects Node.js 26.x, 24.x and 22.x; fixed for the 24.x line in Node.js v24.22.1 (2026-10-21). `.env.example` now sets `TAG=24.22.1`, so images built from the previous `24.18.0` tag must be rebuilt — the patch is in the Node.js binary and cannot be applied by restarting a running container.
+- CVE-2026-111497 - Node.js Brotli decoder out-of-bounds write permits remote code execution (HIGH). Affects Node.js 26.x, 24.x and 22.x; fixed for the 24.x line in Node.js v24.22.1 (2026-10-21). `.env.example` sets `TAG=24.24.0`, so images built from the previous `24.18.0` tag must be rebuilt — the patch is in the Node.js binary and cannot be applied by restarting a running container.
 - Exposure is runtime-level: no code in this repo calls the Brotli decoder, so the risk comes from the application mounted at `/app` and its dependencies, for example `zlib.brotliDecompress*` or an outbound request that negotiates `accept-encoding: br` and decompresses an untrusted response.
 - Node.js v24.22.1 also carries the other October 2026 fixes (CVE-2026-105481, CVE-2026-105482, CVE-2026-105483, CVE-2026-106069, CVE-2026-106073, CVE-2026-106074) and dependency updates: c-ares 1.34.9, ca-cert (NSS 3.131.1), OpenSSL 3.5.9, Undici 7.30.1. Bun is not covered by this advisory; the bump to 1.4.3 is a routine version upgrade.
 
