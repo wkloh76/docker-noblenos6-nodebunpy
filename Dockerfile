@@ -126,6 +126,7 @@ RUN \
     build-essential \
     git \
     python3 \
+    python-is-python3 \
     lsof \
     iproute2 && \
   echo "**** generate locale ****" && \

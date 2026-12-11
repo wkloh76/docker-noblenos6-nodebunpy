@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nodebun-build` gained `profiles: ["build"]`, so `docker compose up -d` starts only `nodebun_deploy` instead of also standing up the build service. Plain `docker compose build` now builds nothing — use `./build.sh` or `docker compose --profile build build`. Completed on 2026-12-11
 - `Dockerfile` copies `docker-entrypoint.sh` and `scripts/` after the `npm install -g`, helper download and directory setup layers, so editing a script no longer invalidates that install layer. Completed on 2026-12-11
 - The duplicated `--linker hoisted` is gone from both `bun install` invocations, and the trailing whitespace after the line-continuation backslash on the `catatonit` package line is stripped. Neither changed the built image — Docker normalises both — but the second one only worked by parser leniency. Completed on 2026-12-11
+- `scripts/app.py` now honours `PORT` like `scripts/app.js` already did, and `PORT` is documented in the runtime variable table. Both dummy servers default to 3001. Completed on 2026-12-11
 
 ### Deprecated
 
@@ -46,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failing `useradd` was swallowed by an `&&` chain — for instance a `PUID` already held by another user — and the container carried on as the wrong user with `/home/$USER_NAME` never created. The entrypoint now names the collision and exits 1. Completed on 2026-12-11
 - `MAIN_APP` was documented in the README and present in `docker-compose.yml`, but `docker-entrypoint.sh` never read it: the entry script stayed hardcoded to `app.js` / `app.py`, so a deployment naming its own entry point ran the wrong script, or the bundled dummy server, with nothing reported. `MAIN_APP` now selects the script, and one that names a missing file is a hard error rather than a silent fallback to the dummy server. Completed on 2026-12-11
 - The entrypoint defaulted `PUID` / `PGID` to 911, which is the uid the image gives its own `bunadmin`, so any deployment setting `USER_NAME` without `PUID` was guaranteed to collide. `README.md` and `docker-compose.yml` both document 1000; the default now matches. Completed on 2026-12-11
+- `INTERPRETER=python`, exactly as the README's Python usage scenario prescribes, could never start: Ubuntu 24.04 ships `python3` but no `python`, so the entrypoint's `exec python …` died with `python: command not found` and exit 127. Added `python-is-python3` to the image. Completed on 2026-12-11
 - Making that `useradd` failure fatal exposed the restart case: a restarted container keeps its own `/etc/passwd`, so `useradd` failed with "user already exists" and the entrypoint exited, crash-looping under `restart: unless-stopped`. An existing user is now reused and only its gid/uid realigned. Completed on 2026-12-11
 - The `init-project-config done!` message was wrapped in full-width quotes (`“ ”`), which bash passed through as literal characters. Replaced with straight quotes. Completed on 2026-12-11
 

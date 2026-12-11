@@ -90,6 +90,7 @@ secret. The credential is mounted only for the download step, so it never ends u
 | `MAIN_APP`     | Entry script filename                          | `app.js`           |
 | `PYVENV`       | Enable Python virtual environment (`YES`/`NO`) | Disabled           |
 | `SYNO`         | Enable Synology-specific node_modules install  | Disabled           |
+| `PORT`         | Listen port of the bundled dummy server (`scripts/app.js` / `scripts/app.py`) | `3001` |
 
 ## Usage Scenarios
 
@@ -156,7 +157,8 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 - **`.dockerignore`** — Keeps `.env`, `.git`, the docs and the host-only scripts out of the build context, so the registry credential is never handed to the builder. A side effect is that editing `README.md` or `Changelog.md` no longer invalidates the build cache.
 - **helper binary** — Downloaded from the Gitea package registry at build time (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`). The helper source is maintained separately and published to Gitea as a pre-built binary, so it is not part of this repository.
 - **uv** — Installed to `/usr/local/bin/uv` and `/usr/local/bin/uvx`, so `PYVENV=YES` can run `uv venv` / `uv pip install` from the entrypoint.
-- **Default scripts** — If no project code is mounted to `/app`, the container runs the default `app.js` or `app.py` from `/scripts/` based on `INTERPRETER`.
+- **Default scripts** — If no project code is mounted to `/app`, the container runs the default `app.js` or `app.py` from `/scripts/` based on `INTERPRETER`. Both listen on `PORT`, defaulting to 3001.
+- **`python` is on `PATH`** — The image installs `python-is-python3`, so `INTERPRETER=python` resolves. Ubuntu 24.04 ships only `python3` otherwise, and the entrypoint would die with `python: command not found` (exit 127).
 - **`RUN_ENGINE` must be a name the app knows** — The entrypoint passes it through as `--engine=<value>`. OricommJS_v2 only matches it against the keys of its `[general] engine` table (`webnodehonojs`, `webbunjs`, `deskelectronjs`, `appservicejs`); an unmatched value such as the compose default `webnodejs` loads no engine and serves nothing.
 - **First run of an OricommJS app exits once** — its first-time setup writes `conf.toml` into the user's home directory and then calls `process.exit(1)`. With `restart: unless-stopped` the second start is the one that serves traffic, so a bare `docker run` looks like a failure on its first attempt.
 - **Ubuntu base** — Required for `electron-builder` to produce `.deb` packages.
