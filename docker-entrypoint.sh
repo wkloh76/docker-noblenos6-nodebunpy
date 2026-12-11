@@ -1,6 +1,8 @@
 #!/bin/bash
-PUID=${PUID:-911}
-PGID=${PGID:-911}
+# 911 is the uid the image gives its built-in bunadmin, so defaulting to it made
+# every custom USER_NAME collide. README and docker-compose.yml both document 1000.
+PUID=${PUID:-1000}
+PGID=${PGID:-1000}
 BUNUSER=${USER_NAME:-bunadmin};
 FPYVENV="/app/pyvenv"
 RTXT="/app/requirements.txt"
@@ -72,13 +74,13 @@ if [ ! -d ${NMODULES} ] && [ -f ${PJSON} ]; then
       chown -R ${PUID}:${PGID} /app/node_modules
       echo "Install nodepath done!"
     else
-      cd /app &&  bun install --linker hoisted --linker hoisted --no-save --no-lockfile && chown -R ${PUID}:${PGID} node_modules
+      cd /app &&  bun install --linker hoisted --no-save --no-lockfile && chown -R ${PUID}:${PGID} node_modules
     fi    
   else
     if [ "$SYNO_ON" = "yes" ]; then
       helper --proc=install --dir="/app" --target="/app"
     else
-      cd /app &&  bun install --linker hoisted --linker hoisted --no-save --no-lockfile
+      cd /app &&  bun install --linker hoisted --no-save --no-lockfile
     fi    
   fi
   echo "Install node_modules done!"
@@ -96,12 +98,23 @@ if [ ! -z ${INTERPRETER} ]; then
     RUNENGINE=$INTERPRETER
 fi
 
-if [ "$RUNENGINE" = "python" ]; then    
+if [ "$RUNENGINE" = "python" ]; then
     script="app.py"
+fi
+
+# MAIN_APP names the entry script explicitly. It was documented and passed by
+# docker-compose.yml, but never read here, so the name stayed hardcoded.
+if [ ! -z ${MAIN_APP+x} ]; then
+    script="$MAIN_APP"
 fi
 
 # Trigger internal dummny web server if the script no exists
 if [ ! -f "${PRJDIR}/${script}" ]; then
+    # Falling back to the dummy server would hide a typo in MAIN_APP
+    if [ ! -z ${MAIN_APP+x} ]; then
+        echo "ERROR: MAIN_APP='$MAIN_APP' not found at ${PRJDIR}/${script}" >&2
+        exit 1
+    fi
     PRJDIR="/scripts"
     if [[ "$RUNENGINE" == "python" ]]; then
         script="app.py"

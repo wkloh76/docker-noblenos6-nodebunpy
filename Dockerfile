@@ -113,7 +113,7 @@ RUN \
     locales && \
   echo "**** install packages ****" && \
   apt-get install -y \
-    catatonit \    
+    catatonit \
     cron \
     curl \
     gnupg \

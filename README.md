@@ -146,8 +146,8 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 1. **User setup** — Creates or adjusts the application user with the specified `PUID`/`PGID`. A restarted container keeps its own `/etc/passwd`, so an existing user is reused and only its ids are realigned. A free name whose `PUID` is already taken by another user is a hard error (`exit 1`) instead of a silent continue
 2. **Python venv** — If `PYVENV=YES`, creates a virtual environment and installs packages from `requirements.txt`
 3. **Node modules** — Runs `bun install` (or Synology-specific `helper`) if `node_modules` is missing
-4. **Script selection** — Chooses `app.js`, `app.js`, or `app.py` based on the `INTERPRETER` setting
-5. **Fallback** — If the target script is missing from `/app`, falls back to `/scripts/`
+4. **Script selection** — Chooses `app.js` or `app.py` based on the `INTERPRETER` setting. `MAIN_APP` overrides that choice
+5. **Fallback** — If the target script is missing from `/app`, falls back to `/scripts/`. A `MAIN_APP` that names a missing file is skipped by this fallback and fails loudly instead
 
 ## Notes
 
