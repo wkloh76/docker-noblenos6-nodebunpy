@@ -96,7 +96,7 @@ if [ ! -f "${PRJDIR}/${script}" ]; then
 fi
 
 set -e
-set -- "${RUNENGINE}" "${script}" "--user=${USER_NAME}" "--homedir=/home/${USER_NAME}" "--mode=${RUN_MODE}" "--engine=${RUN_ENGINE}" "--sudopwd=$USER_PASSWORD"
+set -- "${RUNENGINE}" "${PRJDIR}/${script}" "--user=${USER_NAME}" "--homedir=/home/${USER_NAME}" "--mode=${RUN_MODE}" "--engine=${RUN_ENGINE}" "--sudopwd=$USER_PASSWORD"
 
 # echo "$@"
 exec "$@"

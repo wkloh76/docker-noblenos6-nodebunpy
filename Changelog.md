@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `uv` and `uvx` were installed to `/root/.local/bin`, which is not on `PATH` for the entrypoint or for non-login shells, so `PYVENV=YES` could not run `uv venv` / `uv pip install`. Binaries are now moved to `/usr/local/bin` and verified with `uv --version` / `uvx --version` at build time. Completed on 2026-12-11
 - `docker-entrypoint.sh` declared `#!/bin/sh` but uses bash-only syntax (`source`, `[[ ... ]]`), which fails under dash on Ubuntu. Shebang changed to `#!/bin/bash`. Completed on 2026-12-11
 - Default `/scripts/app.js` used `Bun.serve()`, so it died with `Bun is not defined` whenever `INTERPRETER=node` — which is the `docker-compose.yml` default. Rewritten on `node:http`, which both `node` and `bun` run; the port now honours `PORT` and still defaults to 3001. Completed on 2026-12-11
+- `docker-entrypoint.sh` passed the bare `${script}` name to the runtime, but `working_dir` is `/app`, so the documented `/scripts` fallback could never run: a container with no project mounted died with `Cannot find module '/app/app.js'` and crash-looped. The resolved `${PRJDIR}/${script}` path is now passed. Completed on 2026-12-11
 
 ### Security
 
