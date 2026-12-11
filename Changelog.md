@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Security release for CVE-2026-111497 (Node.js Brotli decoder out-of-bounds write, HIGH). Node.js is pinned to v24.24.0, which carries that patch.
 - Runtime versions aligned to the current releases (Node.js 24.24.0, Bun 1.4.5), the `helper` binary switched from a build-time compile to a Gitea package registry download, and `uv` made reachable on `PATH`. Completed on 2026-12-11
+- Hardening pass on the entrypoint, the compose file and the build context. Verified end to end both against a real OricommJS_v2 project mounted at `/app` and against the bundled dummy server. Completed on 2026-12-11
 
 ### Added
 
@@ -19,11 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade nodejs version to 24.22.1 and bun.js version to 1.4.3. Completed on 2026-10-22
 - Upgrade nodejs version to 24.24.0 and bun.js version to 1.4.5. Both download assets verified reachable before pinning. Completed on 2026-12-11
 - New `.env` variables `ARG3` (helper binary version), `HELPER_BASE_URL`, `GITEA_USER` and `GITEA_PASS`. `build.sh` validates all four, derives `GITEA_CRED`, and passes the credential to Docker as the `gitea_cred` build secret. Completed on 2026-12-11
+- New `.dockerignore` keeps `.env`, `.git`, the docs and the host-only scripts out of the build context, so the registry credential is never handed to the builder. The context dropped to a few hundred bytes. Completed on 2026-12-11
 
 ### Changed
 
 - `helper` is now downloaded from the Gitea package registry (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`) instead of being compiled from `scripts/install_module.js` with `bun build` at image build time. Completed on 2026-12-11
-- `docker-compose.yml` passes `HELPER_BASE_URL` / `HELPER_VERSION` build args and declares the `gitea_cred` build secret, so `docker compose build` keeps working. Completed on 2026-12-11
+- `docker-compose.yml` passes `HELPER_BASE_URL` / `HELPER_VERSION` build args and declares the `gitea_cred` build secret, so the compose build path keeps working. Completed on 2026-12-11
+- `nodebun-build` gained `profiles: ["build"]`, so `docker compose up -d` starts only `nodebun_deploy` instead of also standing up the build service. Plain `docker compose build` now builds nothing — use `./build.sh` or `docker compose --profile build build`. Completed on 2026-12-11
+- `Dockerfile` copies `docker-entrypoint.sh` and `scripts/` after the `npm install -g`, helper download and directory setup layers, so editing a script no longer invalidates that install layer. Completed on 2026-12-11
 
 ### Deprecated
 
@@ -37,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docker-entrypoint.sh` declared `#!/bin/sh` but uses bash-only syntax (`source`, `[[ ... ]]`), which fails under dash on Ubuntu. Shebang changed to `#!/bin/bash`. Completed on 2026-12-11
 - Default `/scripts/app.js` used `Bun.serve()`, so it died with `Bun is not defined` whenever `INTERPRETER=node` — which is the `docker-compose.yml` default. Rewritten on `node:http`, which both `node` and `bun` run; the port now honours `PORT` and still defaults to 3001. Completed on 2026-12-11
 - `docker-entrypoint.sh` passed the bare `${script}` name to the runtime, but `working_dir` is `/app`, so the documented `/scripts` fallback could never run: a container with no project mounted died with `Cannot find module '/app/app.js'` and crash-looped. The resolved `${PRJDIR}/${script}` path is now passed. Completed on 2026-12-11
+- An unset `SYNO` expanded `if $SYNO` into an empty command, which bash reports as success, so the Synology `helper --proc=install` branch ran by default and a normal deployment never reached `bun install`. The value is now normalised up front and only `true` / `1` / `yes` select that branch. Completed on 2026-12-11
+- A failing `useradd` was swallowed by an `&&` chain — for instance the default `PUID` 911 colliding with the image's built-in `bunadmin` — and the container carried on as the wrong user with `/home/$USER_NAME` never created. The entrypoint now names the collision and exits 1. Completed on 2026-12-11
+- Making that `useradd` failure fatal exposed the restart case: a restarted container keeps its own `/etc/passwd`, so `useradd` failed with "user already exists" and the entrypoint exited, crash-looping under `restart: unless-stopped`. An existing user is now reused and only its gid/uid realigned. Completed on 2026-12-11
+- The `init-project-config done!` message was wrapped in full-width quotes (`“ ”`), which bash passed through as literal characters. Replaced with straight quotes. Completed on 2026-12-11
 
 ### Security
 

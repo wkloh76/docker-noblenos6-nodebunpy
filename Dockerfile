@@ -260,8 +260,6 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | sh && \
 WORKDIR /app
 
 # COPY app/ /app
-COPY docker-entrypoint.sh /usr/local/bin/
-COPY scripts/ /scripts
 
 RUN npm install -g node-gyp prebuild-install electron-builder @electron/rebuild @electron/packager
 
@@ -276,6 +274,10 @@ RUN --mount=type=secret,id=gitea_cred \
   && which helper
 
 RUN mkdir -p /build /deployment /nodepath
+
+# Copied last so editing a script does not invalidate the npm install layer above
+COPY docker-entrypoint.sh /usr/local/bin/
+COPY scripts/ /scripts
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

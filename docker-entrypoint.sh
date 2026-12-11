@@ -12,19 +12,28 @@ script="app.js"
 if [ "$BUNUSER" = "bunadmin" ]; then
   groupmod -o -g "$PGID" bunadmin
   usermod -o -u "$PUID" bunadmin
+elif id -u "$BUNUSER" >/dev/null 2>&1; then
+  # A restarted container keeps its own /etc/passwd, so the user is already there and
+  # useradd would fail. Realign the ids instead of treating it as an error.
+  echo "User '$BUNUSER' already exists - reusing it"
+  groupmod -o -g "$PGID" "$BUNUSER"
+  usermod -o -u "$PUID" "$BUNUSER"
 else
   echo "Create new user"
-  useradd \
+  if ! useradd \
       -u ${PUID} -U \
       -d /home/$BUNUSER \
-      -s /bin/bash $BUNUSER && \
-      echo "$BUNUSER:$USER_PASSWORD" | chpasswd && \
-      usermod -G users $BUNUSER && \
-      # usermod -aG sudo $BUNUSER && \
-      mkdir -p /home/$BUNUSER && \
-      chown -R ${PUID}:${PGID} /home/$BUNUSER \
-        /build \
-        /deployment
+      -s /bin/bash $BUNUSER; then
+    echo "ERROR: cannot create user '$BUNUSER' with UID $PUID - the UID or the name is already in use." >&2
+    exit 1
+  fi
+  echo "$BUNUSER:$USER_PASSWORD" | chpasswd
+  usermod -G users $BUNUSER
+  # usermod -aG sudo $BUNUSER
+  mkdir -p /home/$BUNUSER
+  chown -R ${PUID}:${PGID} /home/$BUNUSER \
+    /build \
+    /deployment
   groupmod -o -g "$PGID" $BUNUSER
   usermod -o -u "$PUID" $BUNUSER
 fi
@@ -48,9 +57,15 @@ fi
 
 PJSON="/app/package.json"
 NMODULES="/app/node_modules"
+# An unset SYNO expanded to an empty command, which bash treats as success, so the
+# Synology branch ran by default. Normalise it before testing.
+SYNO_ON="no"
+case "${SYNO:-}" in
+  true|TRUE|True|yes|YES|1) SYNO_ON="yes" ;;
+esac
 if [ ! -d ${NMODULES} ] && [ -f ${PJSON} ]; then
   if [ ! -z ${USER_NAME+x} ]; then
-    if $SYNO ; then
+    if [ "$SYNO_ON" = "yes" ]; then
       helper --proc=install --dir="/app" --target="/app"  && \
       chown -R ${PUID}:${PGID} /nodepath && \
       cp -r /nodepath/app/node_modules /app && \
@@ -60,7 +75,7 @@ if [ ! -d ${NMODULES} ] && [ -f ${PJSON} ]; then
       cd /app &&  bun install --linker hoisted --linker hoisted --no-save --no-lockfile && chown -R ${PUID}:${PGID} node_modules
     fi    
   else
-    if $SYNO ; then
+    if [ "$SYNO_ON" = "yes" ]; then
       helper --proc=install --dir="/app" --target="/app"
     else
       cd /app &&  bun install --linker hoisted --linker hoisted --no-save --no-lockfile
@@ -69,7 +84,7 @@ if [ ! -d ${NMODULES} ] && [ -f ${PJSON} ]; then
   echo "Install node_modules done!"
 fi
 
-echo “init-project-config done!”
+echo "init-project-config done!"
 
 FPYVENV="/app/pyvenv"
 if [ ! -z ${PYVENV} ] && [ -d ${FPYVENV} ]; then

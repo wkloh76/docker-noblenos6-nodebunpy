@@ -21,7 +21,7 @@ The primary framework supported is **OricommJS** / **OricommJS_v2**, which rende
 - **Electron support**: Ubuntu base enables `electron-builder` deb package creation
 - **uv**: Fast Python package manager installed to `/usr/local/bin`, used for virtualenv and dependency installs
 - **Prebuilt helper**: The `helper` binary is downloaded from the Gitea package registry instead of being compiled from source at build time
-- **Combined build & deploy**: `docker-compose.yml` handles both image building and container deployment
+- **Combined build & deploy**: `docker-compose.yml` handles both image building and container deployment. The build service is behind the `build` profile, so `docker compose up -d` starts only the deploy container
 
 ## Stack
 
@@ -47,12 +47,14 @@ cp .env.example .env
 docker compose up -d
 ```
 
-`docker compose build` works too, but the helper download needs the registry credential as a
-build secret, so export it first:
+The build service sits behind the `build` profile, so `docker compose up -d` starts only
+`nodebun_deploy`, and plain `docker compose build` builds nothing. The compose equivalent of
+`build.sh` is `docker compose --profile build build`; the helper download needs the registry
+credential as a build secret, so export it first:
 
 ```bash
 export GITEA_CRED="${GITEA_USER}:${GITEA_PASS}"   # from .env
-docker compose build
+docker compose --profile build build
 ```
 
 ## Environment Variables
@@ -141,7 +143,7 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 
 `docker-entrypoint.sh` handles:
 
-1. **User setup** — Creates or adjusts the application user with the specified `PUID`/`PGID`
+1. **User setup** — Creates or adjusts the application user with the specified `PUID`/`PGID`. A restarted container keeps its own `/etc/passwd`, so an existing user is reused and only its ids are realigned. A free name whose `PUID` is already taken by another user is a hard error (`exit 1`) instead of a silent continue
 2. **Python venv** — If `PYVENV=YES`, creates a virtual environment and installs packages from `requirements.txt`
 3. **Node modules** — Runs `bun install` (or Synology-specific `helper`) if `node_modules` is missing
 4. **Script selection** — Chooses `app.js`, `app.js`, or `app.py` based on the `INTERPRETER` setting
@@ -150,10 +152,13 @@ Ensure your project has a `requirements.txt` file for Python package installatio
 ## Notes
 
 - **Build depends on `.env`** — Copy `.env.example` to `.env` before building. Adjust the values as needed, and fill in `HELPER_BASE_URL`, `GITEA_USER` and `GITEA_PASS`.
-- **Build via `./build.sh`** — It reads the versions and credentials from `.env`, passes them as build args, and supplies the registry credential as a build secret. `docker compose build` also works if `GITEA_CRED` is exported first.
+- **Build via `./build.sh`** — It reads the versions and credentials from `.env`, passes them as build args, and supplies the registry credential as a build secret. `docker compose --profile build build` is the compose equivalent, if `GITEA_CRED` is exported first; plain `docker compose build` builds nothing because the build service is profile-gated.
+- **`.dockerignore`** — Keeps `.env`, `.git`, the docs and the host-only scripts out of the build context, so the registry credential is never handed to the builder. A side effect is that editing `README.md` or `Changelog.md` no longer invalidates the build cache.
 - **helper binary** — Downloaded from the Gitea package registry at build time (`${HELPER_BASE_URL}/${ARG3}/helper_oricommjs-linux-x64`). The helper source is maintained separately and published to Gitea as a pre-built binary, so it is not part of this repository.
 - **uv** — Installed to `/usr/local/bin/uv` and `/usr/local/bin/uvx`, so `PYVENV=YES` can run `uv venv` / `uv pip install` from the entrypoint.
 - **Default scripts** — If no project code is mounted to `/app`, the container runs the default `app.js` or `app.py` from `/scripts/` based on `INTERPRETER`.
+- **`RUN_ENGINE` must be a name the app knows** — The entrypoint passes it through as `--engine=<value>`. OricommJS_v2 only matches it against the keys of its `[general] engine` table (`webnodehonojs`, `webbunjs`, `deskelectronjs`, `appservicejs`); an unmatched value such as the compose default `webnodejs` loads no engine and serves nothing.
+- **First run of an OricommJS app exits once** — its first-time setup writes `conf.toml` into the user's home directory and then calls `process.exit(1)`. With `restart: unless-stopped` the second start is the one that serves traffic, so a bare `docker run` looks like a failure on its first attempt.
 - **Ubuntu base** — Required for `electron-builder` to produce `.deb` packages.
 
 ## Security

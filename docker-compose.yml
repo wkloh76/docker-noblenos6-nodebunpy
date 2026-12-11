@@ -1,5 +1,8 @@
 services:
+  # Build-only service: `profiles` keeps it out of `docker compose up -d`, so only
+  # nodebun_deploy is started. Build with ./build.sh or `docker compose --profile build build`.
   nodebun-build:
+    profiles: ["build"]
     image: "${IMG}:${TAG}-${ARG1}"
     build:
       context: .
@@ -36,7 +39,7 @@ services:
     restart: unless-stopped
 
 # Build-time credential for the Gitea package registry that serves the helper binary.
-# Export GITEA_CRED="<user>:<pass>" before `docker compose build`, or use ./build.sh.
+# Export GITEA_CRED="<user>:<pass>" before `docker compose --profile build build`, or use ./build.sh.
 secrets:
   gitea_cred:
     environment: GITEA_CRED
